@@ -53,6 +53,17 @@ function cloudWord(kind:PrecipKind):string {
   return kind === 'mixed' ? '구름' : '비구름';
 }
 
+// 가장 약한 작은 구름이 계산상으로만 내 위를 지나는 중(앱 weakPassing) — 알림 없이 조용한 상태라
+// 머리말만 "비 소식 없음" 대신 이걸로 바꾸고, 둘째 줄에 "지나가고 있을 수 있어요"를 쓴다.
+const PASSING_TONE = { ink: '#4A6A8A', soft: '#EAF0F6' };
+
+function isWeakPassing(forecast:BridgeForecastPayload | null):boolean {
+  return forecast?.forecast.state === 'NONE' && forecast.forecast.weakPassing === true;
+}
+
+// 레이더 사진이 이만큼 늦으면 칩에 늦어지고 있다고 표시한다(평소 8~10분 전).
+const RADAR_LATE_MINUTES = 15;
+
 const FORECAST_TO_NOTIFICATION:Record<BridgeForecastPayload['forecast']['state'], BridgeNotificationState> = {
   INCOMING: 'INCOMING',
   ACTIVE: 'ACTIVE',
@@ -110,6 +121,9 @@ function cardDetail(forecast:BridgeForecastPayload | null, kind:PrecipKind):stri
   if (state === 'ACTIVE' && intensityMmh) {
     return `지금 ${formatMmh(intensityMmh)}mm/h 안팎`;
   }
+  if (state === 'NONE' && isWeakPassing(forecast)) {
+    return `아주 약한 ${cloudWord(kind)}이 지나가고 있을 수 있어요`;
+  }
   if (state === 'NONE') {
     return nearestCloudText(forecast, kind);
   }
@@ -134,7 +148,8 @@ function sheetHeader(forecast:BridgeForecastPayload, kind:PrecipKind):SheetHeade
       ? { kicker, big: `${rainEndMinutes}분 뒤 그침`, side: `${clockAfter(now, rainEndMinutes)}쯤 그쳐요` }
       : { kicker, big: '30분 넘게', side: '예보 범위 안에 안 그쳐요' };
   }
-  return { kicker: '주변이 맑아요', big: kind === 'rain' ? '비 없음' : '눈·비 없음', side: '앞으로 30분' };
+  const kicker = isWeakPassing(forecast) ? `아주 약한 ${cloudWord(kind)}만 지나가는 중` : '주변이 맑아요';
+  return { kicker, big: kind === 'rain' ? '비 없음' : '눈·비 없음', side: '앞으로 30분' };
 }
 
 // 다른 지도 컨트롤(기본 101: 상태 카드, 범례 바, 지도 버튼)보다 위 — 시트와 어두운 배경이 모두를 덮는다.
@@ -168,7 +183,10 @@ export function ForecastPanel({ bridge }:{ bridge:RainAssistBridgeState; }) {
   const toneKey = notification?.state ?? (forecast ? FORECAST_TO_NOTIFICATION[forecast.forecast.state] : 'IDLE');
   const baseTone = TONES[toneKey] ?? TONES.IDLE;
   const kindKicker = kickerFor(toneKey, kind);
-  const tone = kindKicker ? { ...baseTone, kicker: kindKicker } : baseTone;
+  const passing = toneKey === 'IDLE' && isWeakPassing(forecast);
+  const kindTone = kindKicker ? { ...baseTone, kicker: kindKicker } : baseTone;
+  const tone = passing ? { ...PASSING_TONE, kicker: `약한 ${cloudWord(kind)}` } : kindTone;
+  const radarLate = !!radarTime && radarTime.elapsedMinutes >= RADAR_LATE_MINUTES;
   const detail = cardDetail(forecast, kind);
   const canOpen = !!forecast;
 
@@ -203,7 +221,11 @@ export function ForecastPanel({ bridge }:{ bridge:RainAssistBridgeState; }) {
           </Card>
           {(radarTime || celsius != null) && (
             <ChipRow>
-              {radarTime && <TimeChip>{`레이더 ${radarTime.clock} · ${radarTime.elapsedMinutes}분 전`}</TimeChip>}
+              {radarTime && (
+                <TimeChip $late={radarLate}>
+                  {`레이더 ${radarTime.clock} · ${radarTime.elapsedMinutes}분 전${radarLate ? ' · 늦어지는 중' : ''}`}
+                </TimeChip>
+              )}
               {celsius != null && <TimeChip>{temperatureChipText(celsius)}</TimeChip>}
             </ChipRow>
           )}
@@ -354,14 +376,15 @@ const Title = styled.div<{ $placeholder:boolean; }>(({ $placeholder }) => ({
 
 const Detail = styled.div({ fontSize: '13px', color: '#4A5560', lineHeight: 1.45, wordBreak: 'keep-all' });
 
-const TimeChip = styled.div({
-  background: 'rgba(255, 255, 255, 0.92)',
+const TimeChip = styled.div<{ $late?:boolean; }>(({ $late }) => ({
+  background: $late ? 'rgba(255, 241, 214, 0.95)' : 'rgba(255, 255, 255, 0.92)',
   borderRadius: '999px',
   padding: '5px 11px',
   fontSize: '12px',
-  color: '#4A5560',
+  color: $late ? '#A85F00' : '#4A5560',
+  fontWeight: $late ? 600 : 400,
   boxShadow: '0 1px 4px rgba(21, 32, 43, 0.12)',
-});
+}));
 
 const Backdrop = styled.button<{ $open:boolean; }>(({ $open }) => ({
   position: 'absolute',
