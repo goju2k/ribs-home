@@ -7,3 +7,9 @@ scrape_configs:
     scheme: https
     static_configs:
       - targets: ['www.ribs.kr:443']
+  # 이 머신(DESKTOP-BEQMMSL) 자체 지표 — windows_exporter 서비스(호스트 9182).
+  # 프로세스 수집이 있어서 5초 대신 30초 간격. Grafana 알림(CPU 헛돎 감지)이 이 값을 씀.
+  - job_name: 'home-host'
+    scrape_interval: 30s
+    static_configs:
+      - targets: ['host.docker.internal:9182']
