@@ -35,6 +35,9 @@ export interface BridgeForecastPayload {
     rainEndMinutes?:number | null;
     // 앱 0.6~: 내 위치의 분별 예상 강수(mm/h, 0 = 비 없음), 인덱스 = 지금부터 분(0~30). 구버전 앱은 없음.
     intensityByMinute?:number[];
+    // 앱 0.12~: NONE일 때만 true 가능 — 가장 약한(0.1mm/h) 작은 구름이 움직임으로 보면 지금쯤 내 위를
+    // 지나고 있겠지만 최신 레이더 사진에는 아직 내 위에 없을 때. "지금 비"로 단정하지 않는다.
+    weakPassing?:boolean;
   };
   blobs:BridgeForecastBlob[];
 }
