@@ -4,9 +4,10 @@ global:
 scrape_configs:
   - job_name: 'ribs.kr-app'
     metrics_path: /api/metrics
-    scheme: https
+    scheme: http
     static_configs:
-      - targets: ['www.ribs.kr:443']
+      # 공개 주소(Cloudflare) 대신 같은 PC의 ribs 컨테이너 포트로 바로 수집
+      - targets: ['host.docker.internal:3000']
   # 이 머신(DESKTOP-BEQMMSL) 자체 지표 — windows_exporter 서비스(호스트 9182).
   # 프로세스 수집이 있어서 5초 대신 30초 간격. Grafana 알림(CPU 헛돎 감지)이 이 값을 씀.
   - job_name: 'home-host'
