@@ -9,7 +9,7 @@ import express from 'express';
 import * as path from 'path';
 
 import { getCurrentHours } from './bot/date';
-import { SisulBot } from './bot/sisul';
+// import { SisulBot } from './bot/sisul';
 import { KyoboBot } from './kyobo-bot/kyobo';
 // import { NtokBot } from './ntok-bot/ntok';
 import { RainRadarBot } from './rain-radar/rain-radar-bot';
@@ -20,9 +20,14 @@ app.use(bodyParser.json());
 
 app.use('/assets', express.static(path.join(__dirname, 'assets')));
 
-// 시설 봇
-const sisul = new SisulBot(7);
-sisul.start();
+// 한 봇의 처리 안 된 오류가 프로세스(웹사이트 포함)를 죽이지 않도록 기록만 한다
+process.on('unhandledRejection', (reason) => {
+  console.error(new Date().toLocaleString(), 'unhandledRejection', reason);
+});
+
+// 시설 봇 — 더 이상 사용하지 않아 비활성화 (2026-12-22)
+// const sisul = new SisulBot(7);
+// sisul.start();
 
 // 교보 봇
 const kyobo = new KyoboBot();
@@ -37,42 +42,10 @@ rainRadar.start();
 // new NtokBot();
 
 app.get('/', (req, res) => {
-  res.send({ 
-    message: `sisulbot server is ok ${!sisul.interval ? 'but bot stopped ㅠ' : `/ bot ${sisul.checkRunningTime() ? 'running!!' : 'sleeping time (06시 ~ 23시에만 동작)'}`}`,
-    checkCount: sisul.checkCount,
+  res.send({
+    message: 'bot server is ok',
     currentHours: getCurrentHours(),
   });
-});
-
-app.get('/start', (req, res) => {
-  sisul.start();
-  res.send({ message: 'sisulbot started.' });
-});
-
-app.get('/stop', (req, res) => {
-  sisul.stop();
-  res.send({ message: 'sisulbot stopped.' });
-});
-
-app.get('/get', async (req, res) => {
-  const data = await sisul.get();
-  res.send({ message: `get data => ${data ? JSON.stringify(data) : null}` });
-});
-
-app.get('/test', (req, res) => {
-  const data = [ '9999-12-31' ];
-  sisul.sendMessage({
-    content: '[테스트] 예약 가능한 날짜가 발견되었습니다.!!!',
-    embeds: [
-      {
-        title: '[테스트] 예약 가능한 날짜가 발견되었습니다.!!!',
-        description: `[테스트] 가능한 날짜 => ${data.join(', ')}\n`,
-        url: 'https://spc.y-sisul.or.kr/page/rent/rent.od.list.asp',
-        color: 9498256,
-      },
-    ],
-  });
-  res.send({ message: 'test message sent.' });
 });
 
 // NLP route
